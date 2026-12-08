@@ -1,0 +1,9 @@
+# Ignore massive source and generated image folders
+source_images/
+output_images/
+
+# Ignore Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
