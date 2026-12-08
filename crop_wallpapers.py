@@ -1,5 +1,7 @@
+import json
 import os
 import random
+import shutil
 from PIL import Image
 
 # Disable the decompression bomb limit
@@ -12,10 +14,13 @@ RESOLUTIONS = {
     "4k": (3840, 2160),
 }
 
+PREVIEW_MAX_SIZE = 383  # Max pixels on the largest side (width or height)
+
 source_folder = "source_images"
 output_folder = "output_images"
+archive_folder = "output_images_old"
 resolutions = ["fhd", "2k", "4k"]
-num_files = 100
+num_files = 25
 margin_x = 2000  # Exclude left < 2000 and left > img_width - 2000
 margin_y = 6000  # Exclude top < 6000 and top > img_height - 6000
 
@@ -27,9 +32,35 @@ MAX_ATTEMPTS_PER_FILE = 50     # Safety cap to prevent infinite loops
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp")
 
 
+def archive_previous_output(src_dir, dst_dir):
+    """Moves all existing files from src_dir into matching subfolders inside dst_dir."""
+    if not os.path.isdir(src_dir):
+        return
+
+    moved_count = 0
+
+    for root, dirs, files in os.walk(src_dir, topdown=False):
+        rel_path = os.path.relpath(root, src_dir)
+        target_dir = dst_dir if rel_path == "." else os.path.join(dst_dir, rel_path)
+
+        if files:
+            os.makedirs(target_dir, exist_ok=True)
+            for file in files:
+                src_file = os.path.join(root, file)
+                dst_file = os.path.join(target_dir, file)
+                shutil.move(src_file, dst_file)
+                moved_count += 1
+
+        # Remove emptied subdirectories inside output_images (keep output_images itself)
+        if root != src_dir and not os.listdir(root):
+            os.rmdir(root)
+
+    if moved_count > 0:
+        print(f"Moved {moved_count} existing files from '{src_dir}' to '{dst_dir}'")
+
+
 def has_blackout_area(crop_img, black_threshold=2, max_black_ratio=0.005):
     """Returns True if the crop contains spliced/unmapped pure-black regions."""
-    # Downscale to a small thumbnail first for near-instant evaluation
     thumb = crop_img.resize((320, 180), Image.Resampling.BILINEAR).convert("L")
     hist = thumb.histogram()
     black_pixels = sum(hist[: black_threshold + 1])
@@ -48,6 +79,14 @@ def save_resized_subimage(base_crop, width, height, output_filename):
     return output_filename
 
 
+def save_preview_subimage(base_crop, max_side, output_filename):
+    """Saves a proportionally scaled preview with its largest side <= max_side."""
+    preview_img = base_crop.copy()
+    preview_img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    preview_img.save(output_filename, quality=85)
+    return output_filename
+
+
 def save_random_subimages(
     filename,
     resolutions=None,
@@ -57,7 +96,7 @@ def save_random_subimages(
     output_folder=None,
     output_prefix=None,
 ):
-    """Opens the image once, crops valid (non-blackout) regions, and scales down to lower resolutions."""
+    """Opens the image once, crops valid (non-blackout) regions, and scales down to lower resolutions + preview."""
     if resolutions is None:
         resolutions = ["4k"]
     elif isinstance(resolutions, str):
@@ -75,6 +114,10 @@ def save_random_subimages(
         res_folder = os.path.join(output_folder, res_key) if output_folder else res_key
         os.makedirs(res_folder, exist_ok=True)
         validated_resolutions.append((res_key, RESOLUTIONS[res_key], res_folder))
+
+    # Create the 'preview' folder next to 'fhd', '2k', '4k'
+    preview_folder = os.path.join(output_folder, "preview") if output_folder else "preview"
+    os.makedirs(preview_folder, exist_ok=True)
 
     base_target = output_prefix if output_prefix else filename
     base_name = os.path.basename(base_target)
@@ -142,6 +185,13 @@ def save_random_subimages(
                 )
                 continue
 
+            # Save the preview image (max 383px on largest side)
+            preview_filename = f"{name}_preview_{rand_left:x}_{rand_top:x}{ext}"
+            preview_path = os.path.join(preview_folder, preview_filename)
+            saved_preview = save_preview_subimage(master_crop, PREVIEW_MAX_SIZE, preview_path)
+            saved_files.append(saved_preview)
+            print("Saved file:", saved_preview)
+
             # Save the master crop and downscale copies into their respective resolution subfolders
             for res_key, (width, height), res_folder in validated_resolutions:
                 out_filename = f"{name}_{res_key}_{rand_left:x}_{rand_top:x}{ext}"
@@ -153,6 +203,9 @@ def save_random_subimages(
 
     return saved_files
 
+
+# Move any existing content from output_images to output_images_old before generating new files
+archive_previous_output(output_folder, archive_folder)
 
 # Process all image files in source_images
 all_saved_files = []
@@ -179,3 +232,30 @@ for entry in sorted(os.listdir(source_folder)):
     all_saved_files.extend(files)
 
 print(f"\nTotal saved files across all images: {len(all_saved_files)}")
+
+# Build gallery manifest
+manifest = {}
+if os.path.isdir(output_folder):
+    for image_dir in sorted(os.listdir(output_folder)):
+        image_dir_path = os.path.join(output_folder, image_dir)
+        if not os.path.isdir(image_dir_path):
+            continue
+
+        manifest[image_dir] = {}
+        for res_dir in sorted(os.listdir(image_dir_path)):
+            res_dir_path = os.path.join(image_dir_path, res_dir)
+            if not os.path.isdir(res_dir_path):
+                continue
+
+            files = sorted(
+                f for f in os.listdir(res_dir_path)
+                if f.lower().endswith(IMAGE_EXTENSIONS)
+            )
+            if files:
+                manifest[image_dir][res_dir] = files
+
+manifest_path = os.path.join(output_folder, "manifest.json")
+with open(manifest_path, "w", encoding="utf-8") as f:
+    json.dump(manifest, f, indent=2)
+
+print(f"Gallery manifest saved to: {manifest_path}")
