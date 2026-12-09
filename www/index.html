@@ -3,26 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gigapixel Wallpaper Gallery</title>
-  <link rel="stylesheet" href="index.css" />
+  <title>Space Wallpaper Gallery</title>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="stylesheet" href="index.css?v=10" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <h1>Space Wallpaper Gallery</h1>
-      <span id="stats" class="stats">Loading manifest...</span>
+      <h1 data-i18n="title">Space Wallpaper Gallery</h1>
+      <span id="stats" class="stats">Loading...</span>
     </div>
 
     <div class="controls">
-      <label class="control-group">
-        <span>Collection</span>
-        <select id="collectionSelect"></select>
-      </label>
-
       <div class="control-group">
-        <span>Preview Resolution</span>
-        <div id="resolutionButtons" class="btn-group"></div>
+        <span data-i18n="collectionLabel">Collection</span>
+        <div id="collectionButtons" class="btn-group"></div>
       </div>
+
+      <button id="langToggle" class="lang-btn" type="button" title="Switch language">RU</button>
     </div>
   </header>
 
@@ -30,14 +28,22 @@
     <div id="galleryGrid" class="gallery-grid"></div>
   </main>
 
+  <footer class="footer">
+    <span data-i18n="footerPrefix">Image sources provided by</span>
+    <a href="https://science.nasa.gov/mission/roman-space-telescope/images" target="_blank" rel="noopener noreferrer">NASA</a>
+  </footer>
+
   <!-- Fullscreen Lightbox Modal -->
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
-    <button id="closeBtn" class="lb-btn lb-close" title="Close (Esc)">&times;</button>
-    <button id="prevBtn" class="lb-btn lb-nav lb-prev" title="Previous (Left Arrow)">&#10094;</button>
-    <button id="nextBtn" class="lb-btn lb-nav lb-next" title="Next (Right Arrow)">&#10095;</button>
+    <button id="closeBtn" class="lb-btn lb-close">&times;</button>
 
     <div class="lb-content">
-      <img id="lbImage" src="" alt="Wallpaper preview" />
+      <div class="lb-stage">
+        <button id="prevBtn" class="lb-btn lb-nav lb-prev">&#10094;</button>
+        <img id="lbImage" src="" alt="Wallpaper preview" />
+        <button id="nextBtn" class="lb-btn lb-nav lb-next">&#10095;</button>
+      </div>
+
       <div class="lb-bar">
         <div class="lb-info">
           <strong id="lbTitle"></strong>
@@ -48,6 +54,6 @@
     </div>
   </div>
 
-  <script src="index.js"></script>
+  <script src="index-min.js?v=10"></script>
 </body>
 </html>

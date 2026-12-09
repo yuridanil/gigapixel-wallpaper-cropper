@@ -76,3 +76,9 @@ Saved files follow the pattern `<Image_Name>_<res>_<left_hex>_<top_hex>.jpg`:
 - **`Image_Name`:** Original filename with spaces replaced by underscores.
 - **`res`:** Resolution key (`fhd`, `2k`, or `4k`).
 - **`left_hex` / `top_hex`:** Top-left `(x, y)` pixel coordinates of the crop in lowercase hexadecimal (without leading zeros), allowing you to locate the exact spot in the source image or match identical crops across resolution folders.
+
+### Minify JS
+```bash
+npm install -g google-closure-compiler
+npx google-closure-compiler --js=www/index.js --js_output_file=www/index-min.js
+```
